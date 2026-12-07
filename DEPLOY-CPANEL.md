@@ -38,7 +38,7 @@ Do not set `PORT` or `CUBE_TTS_PORT` in cPanel. Passenger supplies its own liste
 ## Install and restart
 
 1. Upload and extract the package contents into the application root.
-2. Use cPanel **Run NPM Install**. Install the pinned npm runtime and install the verified model archive separately with the documented `scripts/install-model.sh` command (or set `CUBE_TTS_MODEL_DIR` to the verified preinstalled model directory).
+2. Use cPanel **Run NPM Install**. Install the pinned npm runtime and install the verified model archive separately with the documented `bash scripts/install-model.sh` command (or set `CUBE_TTS_MODEL_DIR` to the verified preinstalled model directory).
 3. Restart the application.
 4. Open `https://tts.example.com/health`. It must return service `cube-local-tts`, version `0.5.8`, status `ok`.
 5. Do not expose or test the Bearer token in a browser address bar.

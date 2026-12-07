@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Install the upstream model only after verifying an independently reviewed archive checksum.
+# Install the exact upstream archive verified in the v0.5.8 release-candidate review.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 name=kokoro-int8-en-v0_19
-expected="${1:-}"
-if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
-  echo "Usage: bash scripts/install-model.sh EXPECTED_SHA256" >&2
+expected="c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd"
+if [[ "$#" -ne 0 ]]; then
+  echo "Usage: bash scripts/install-model.sh (fixed verified SHA-256)" >&2
   exit 2
 fi
 target="${CUBE_TTS_MODEL_DIR:-$root/models/$name}"

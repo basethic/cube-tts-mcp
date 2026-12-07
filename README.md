@@ -30,12 +30,11 @@ Requirements for this snapshot: Linux x86_64, Node.js 20 or later, Python 3.12+,
 ```sh
 npm ci
 npm test
-# Obtain the reviewed SHA-256 from the release review; never bypass verification.
-bash scripts/install-model.sh EXPECTED_SHA256
+bash scripts/install-model.sh
 npm run generate -- --manifest examples/tts-manifest.json --output-dir output/example
 ```
 
-The last command requires the separate model files in `models/kokoro-int8-en-v0_19` (or an explicitly configured `CUBE_TTS_MODEL_DIR`). The model archive is obtained directly from the upstream sherpa-onnx release, not through n8n. The model digest and asset comparison remain release gates in this candidate. For the private MCP review, configure the three independent secrets `CUBE_TTS_TOKEN`, `CUBE_TTS_SIGNING_SECRET` and `CUBE_TTS_OAUTH_PASSWORD` in your environment, bind only to loopback, and start with `npm run mcp`. Do not commit the secrets or use an untrusted public endpoint. The original deployment guide is [DEPLOY-CPANEL.md](DEPLOY-CPANEL.md).
+The last command requires the separate model files in `models/kokoro-int8-en-v0_19` (or an explicitly configured `CUBE_TTS_MODEL_DIR`). The model archive is obtained directly from the upstream sherpa-onnx release, not through n8n. The installer checks a fixed SHA-256. CI confirmed that all 358 inference files match the original pinned distribution byte-for-byte; see [release review](RELEASE-REVIEW.md). For the private MCP review, configure the three independent secrets `CUBE_TTS_TOKEN`, `CUBE_TTS_SIGNING_SECRET` and `CUBE_TTS_OAUTH_PASSWORD` in your environment, bind only to loopback, and start with `npm run mcp`. Do not commit the secrets or use an untrusted public endpoint. The original deployment guide is [DEPLOY-CPANEL.md](DEPLOY-CPANEL.md).
 
 ## MCP tools
 
