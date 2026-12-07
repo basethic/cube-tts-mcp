@@ -1,0 +1,66 @@
+name: SDK upgrade candidate
+on:
+  push:
+    branches:
+      - review/mcp-sdk-1.32.0
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve patched SDK and install from the generated lock
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-exact @modelcontextprotocol/sdk@1.32.0
+          npm ci --ignore-scripts
+          node -p "require('./package.json').dependencies['@modelcontextprotocol/sdk']"
+      - name: Preserve candidate package manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-1.32.0-candidate-lock
+          path: |
+            package.json
+            package-lock.json
+          retention-days: 7
+      - name: Source and component checks
+        run: |
+          node --check src/mcp-server.mjs
+          npm test
+      - name: Local OAuth and MCP smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CUBE_TTS_TOKEN="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+          export CUBE_TTS_SIGNING_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+          export CUBE_TTS_OAUTH_PASSWORD="$(node -e "console.log(require('node:crypto').randomBytes(24).toString('hex'))")"
+          export CUBE_TTS_HOST=127.0.0.1
+          export CUBE_TTS_PORT=31415
+          export CUBE_TTS_PUBLIC_BASE_URL=http://127.0.0.1:31415
+          export CUBE_TTS_JOBS_DIR="$RUNNER_TEMP/cube-tts-jobs"
+          export CUBE_TTS_TEST_BASE_URL="$CUBE_TTS_PUBLIC_BASE_URL"
+          export CUBE_TTS_TEST_TOKEN="$CUBE_TTS_TOKEN"
+          export CUBE_TTS_TEST_JOBS_DIR="$CUBE_TTS_JOBS_DIR"
+          node app.js > "$RUNNER_TEMP/cube-tts-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS "$CUBE_TTS_PUBLIC_BASE_URL/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$CUBE_TTS_PUBLIC_BASE_URL/health"
+          npm run test:oauth
+          npm run test:artifact-mcp
+      - name: Synthetic local speech generation
+        run: |
+          npm run generate -- --manifest examples/tts-manifest.json --output-dir "$RUNNER_TEMP/cube-tts-audio"
+      - name: Audit locked dependencies
+        if: always()
+        run: npm audit --omit=dev --audit-level=high

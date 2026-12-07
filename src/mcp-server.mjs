@@ -266,6 +266,7 @@ function createServer() {
   const server = new McpServer(
     { name: 'cube-local-tts', version: '0.5.8' },
     {
+      maxToolInputElements: 1500,
       instructions:
         'Generate British English WAV only from an approved manifest. Use mode isolated_word for one English lexical word so the server synthesizes a punctuated direct word and removes detached leading and trailing model artifacts. Call generate_tts_batch, poll get_tts_job until complete, then call get_tts_artifact once for every WAV and required JSON file. Verify each SHA-256 before H5P insertion. For isolated_word only, the server transparently falls back from Isabella to Lewis for the validated lexical exceptions they and its; the QA report records requested_voice, actual_voice and fallback_reason. Human listening QA remains mandatory.',
     },
@@ -522,7 +523,7 @@ function createServer() {
 
 // Keep the private listen address separate from the public reverse-proxy hostname.
 // Passenger binds the app locally, while requests arrive with Host: tts.example.com.
-const app = createMcpExpressApp({ host: HOST, allowedHosts: ALLOWED_HOSTS });
+const app = createMcpExpressApp({ host: HOST, allowedHosts: ALLOWED_HOSTS, maxRequestBodySize: 128 * 1024 });
 oauthService.installRoutes(app);
 
 app.get('/health', (_req, res) => {
@@ -555,6 +556,7 @@ app.post('/mcp', async (req, res) => {
       transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
         enableJsonResponse: true,
+        maxRequestBodySize: 128 * 1024,
         onsessioninitialized: (id) => transports.set(id, transport),
       });
       transport.onclose = () => {
