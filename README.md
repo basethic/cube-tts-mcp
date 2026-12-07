@@ -23,7 +23,11 @@ Manifest -> CLI or authenticated MCP endpoint -> sequential batch worker
          -> audio files, manifest and quality report -> MCP resource retrieval
 ```
 
-## Run locally
+## Installation options
+
+The npm preview `@basethic/cube-tts-mcp@0.5.8-registry.1` was published by the maintainer on 2026-12-07 and registered as `io.github.basethic/cube-tts-mcp` in the official MCP Registry. See the [npm installation guide](registry/NPM-INSTALL.md), [npm package](https://www.npmjs.com/package/@basethic/cube-tts-mcp), and [MCP Registry](https://registry.modelcontextprotocol.io/). The npm preview is Linux x86_64, local HTTP only, with an explicit separate model installation step. No public Cube.bg service is provided.
+
+## Run locally from source
 
 Tested on Linux x86_64 with Node.js 22. Requirements: a supported Node.js version (22 LTS recommended), Python 3.12+, Git, curl, bash, OpenSSL and access to npm and the upstream model release for the initial setup. The runtime can operate offline after installation. Model weights and installed dependencies are not included in this repository.
 
@@ -83,4 +87,4 @@ Poll a queued job until `technical_generation_complete` or `failed`, retrieve ea
 
 ## License and status
 
-The original project code is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Copyright 2026 Dimo Dimov. This source-only edition is not a hosted service. Third-party dependencies and model assets retain their respective licenses and are not relicensed here. Model weights and installed runtime files are not included. See [release validation](RELEASE-REVIEW.md), [known limitations](SECURITY.md) and [third-party notices](THIRD-PARTY-NOTICES.md). The npm package is intentionally marked `private: true` to prevent accidental npm publication; this does not restrict the Apache-2.0 rights granted for the repository source.
+The original project code is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Copyright 2026 Dimo Dimov. This source-only edition is not a hosted service. Third-party dependencies and model assets retain their respective licenses and are not relicensed here. Model weights and installed runtime files are not included. See [release validation](RELEASE-REVIEW.md), [known limitations](SECURITY.md) and [third-party notices](THIRD-PARTY-NOTICES.md). The repository-root package is intentionally marked `private: true` to prevent accidental npm publication. The separately staged npm preview is public. This does not restrict the Apache-2.0 rights granted for the repository source.
