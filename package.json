@@ -14,7 +14,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.30.0",
     "express": "5.2.1",
-    "n8n-nodes-ttsbro": "0.1.6",
+    "n8n-nodes-ttsbro": "0.2.3",
     "sherpa-onnx": "1.10.42",
     "zod": "4.4.3"
   },
