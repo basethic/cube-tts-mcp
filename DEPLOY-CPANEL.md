@@ -1,4 +1,6 @@
-# Cube Local TTS 0.5.8 — cPanel deployment
+# Cube Local TTS 0.5.8 — self-hosted cPanel deployment
+
+This guide applies to your own server and domain. The Cube.bg production TTS service is private and is not available to external users. Use a single application process per trusted operator with private storage and secured HTTPS ingress; this is not a multi-tenant service.
 
 ## Node.js application
 
@@ -6,7 +8,7 @@ Create a cPanel Node.js application with:
 
 | Field | Value |
 | --- | --- |
-| Node.js version | `20.20.2` |
+| Node.js version | supported Node.js 22 LTS (or compatible >=20) |
 | Application mode | `Production` |
 | Application root | `cube-tts-server` |
 | Application URL | `https://tts.example.com` |
@@ -26,7 +28,7 @@ Add these in cPanel. Generate all secrets separately and never paste them into c
 | `CUBE_TTS_ALLOWED_HOSTS` | Optional comma-separated additional hostnames; `tts.example.com` is derived automatically from the public base URL |
 | `CUBE_TTS_TOKEN` | random secret, at least 32 bytes |
 | `CUBE_TTS_SIGNING_SECRET` | different random secret, at least 32 bytes |
-| `CUBE_TTS_OAUTH_PASSWORD` | different strong password used only on the Cube.bg OAuth approval page |
+| `CUBE_TTS_OAUTH_PASSWORD` | different operator-generated password (at least 16 characters) used only on your own OAuth approval page |
 | `CUBE_TTS_OAUTH_ALLOWED_REDIRECT_ORIGINS` | `https://chatgpt.com` |
 | `CUBE_TTS_CIMD_ALLOWED_ORIGINS` | Optional; defaults to `https://chatgpt.com` and normally should not be changed |
 | `CUBE_TTS_RETENTION_DAYS` | `7` |
@@ -38,7 +40,7 @@ Do not set `PORT` or `CUBE_TTS_PORT` in cPanel. Passenger supplies its own liste
 ## Install and restart
 
 1. Upload and extract the package contents into the application root.
-2. Use cPanel **Run NPM Install**. The first installation downloads about 200 MB of pinned runtime and model files.
+2. Use cPanel **Run NPM Install**. Install exactly the committed npm lock (`npm ci --ignore-scripts` in a shell) and install the verified model archive separately with the documented `bash scripts/install-model.sh` command (or set `CUBE_TTS_MODEL_DIR` to the verified preinstalled model directory).
 3. Restart the application.
 4. Open `https://tts.example.com/health`. It must return service `cube-local-tts`, version `0.5.8`, status `ok`.
 5. Do not expose or test the Bearer token in a browser address bar.
@@ -69,7 +71,7 @@ The authorization metadata advertises `client_id_metadata_document_supported: tr
 - `generate_tts_batch` returns a queued job immediately.
 - `get_tts_job` is polled until `technical_generation_complete` or `failed`.
 - For every completed WAV and required JSON file, call `get_tts_artifact`; it returns the bytes inside the authenticated MCP response and does not require a separate request to `/jobs/...`.
-- Jobs are processed one at a time to protect shared-hosting resources.
+- Jobs are processed one at a time. Defaults: 4 pending, 200 retained, 32 active sessions, 15 minutes idle expiry, 30 minutes per batch, 120 seconds per item. See SECURITY.md for settings. Configure disk quotas and reverse-proxy rate limits on your own server.
 - Audio and reports are retained for the configured number of days.
 - Every completed batch still requires human listening QA.
 
@@ -77,4 +79,4 @@ The authorization metadata advertises `client_id_metadata_document_supported: tr
 
 After the existing one-sentence TTS test, validate OAuth discovery, CIMD, DCR fallback, PKCE token exchange, confidential-client compatibility and an authenticated MCP initialization. For the current Plugin Builder use a manually registered `client_secret_post` client with the exact callback displayed by ChatGPT. Then generate a four-voice comparison before a complete lesson batch.
 
-Version 0.5.8 keeps the 0.5.7 isolated-word cleanup unchanged and adds a transparent Isabella-to-Lewis fallback for validated isolated `they` and `its`, with requested/actual voice metadata in the QA report. The audit log records field presence and OAuth outcomes, but never stores authorization codes, client secrets, PKCE verifiers, access tokens or refresh tokens.
+This source-release candidate preserves the four-voice v0.5.8 baseline with a lexical-preservation guard for initial sibilants, including socks, and retains the documented Isabella-to-Lewis fallbacks for they and its. The audit log records field presence and OAuth outcomes, but never stores authorization codes, client secrets, PKCE verifiers, access tokens or refresh tokens.

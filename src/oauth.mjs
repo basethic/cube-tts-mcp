@@ -291,10 +291,27 @@ export function createOAuthService({
       if (!response.ok) throw new Error(`CIMD endpoint returned HTTP ${response.status}.`);
       const contentType = String(response.headers.get('content-type') || '').toLowerCase();
       if (!contentType.includes('application/json')) throw new Error('CIMD endpoint did not return JSON.');
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > CIMD_MAX_DOCUMENT_BYTES) throw new Error('CIMD document is too large.');
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('CIMD document has no body.');
+      const chunks = [];
+      let size = 0;
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > CIMD_MAX_DOCUMENT_BYTES) {
+            await reader.cancel();
+            throw new Error('CIMD document is too large.');
+          }
+          chunks.push(Buffer.from(value));
+        }
+      } finally { reader.releaseLock(); }
+      const raw = Buffer.concat(chunks).toString('utf8');
       const document = JSON.parse(raw);
       const client = validateCimdDocument(clientId, document);
+      for (const [id, value] of cimdCache) if (value.expires_at <= Date.now()) cimdCache.delete(id);
+      if (cimdCache.size >= 200) cimdCache.delete(cimdCache.keys().next().value);
       cimdCache.set(clientId, { client, expires_at: Date.now() + CIMD_CACHE_TTL_MS });
       writeCimdAudit(clientId, {
         result: 'accepted',
@@ -660,7 +677,7 @@ export function createOAuthService({
         return res.status(401).type('html').send(authorizationPage(params, 'Невалидна парола.'));
       }
       clearFailedLogin(req);
-      const state = validation.state;
+      const state = readState();
       const code = randomToken();
       state.authorization_codes[sha256(code)] = {
         client_id: params.client_id,
@@ -692,8 +709,10 @@ export function createOAuthService({
         return oauthError(res, status, error, description);
       };
       if (body.grant_type === 'authorization_code') {
-        const state = readState();
+        let state = readState();
         const authenticatedClient = await authenticateTokenClient(req, body, state);
+        // Re-read after asynchronous metadata lookup to avoid stale token/code state.
+        state = readState();
         if (authenticatedClient.error) {
           return fail(401, 'invalid_client', authenticatedClient.error);
         }
@@ -733,8 +752,10 @@ export function createOAuthService({
       }
 
       if (body.grant_type === 'refresh_token') {
-        const state = readState();
+        let state = readState();
         const authenticatedClient = await authenticateTokenClient(req, body, state);
+        // Re-read after asynchronous metadata lookup to avoid stale token/code state.
+        state = readState();
         if (authenticatedClient.error) {
           return fail(401, 'invalid_client', authenticatedClient.error);
         }

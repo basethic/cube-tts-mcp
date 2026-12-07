@@ -1,28 +1,25 @@
-# Private source import and public-release gates
+# Source release verification — v0.5.8
 
-Review date: 2026-12-07. Source: supplied v0.5.8 installation archive. This is a preliminary review, not a penetration test or a legal opinion.
+Review date: 2026-12-07. Scope: original project source and documentation, not a hosted service or a bundled runtime. This is not a penetration test or a legal opinion.
 
-## Verified in the review environment
+## Completed gates
 
-- [x] Archive inspected; no bundled node_modules, model weights, runtime job data, OAuth state or .env file.
-- [x] No matches for common private-key, GitHub-token, AWS-access-key or OpenAI-key patterns in the supplied text files. This is not exhaustive secret scanning.
-- [x] `npm test` passed all four component checks with Node.js 22.16.0 without installing dependencies.
-- [x] JavaScript syntax checks passed for application and test sources.
-- [ ] Full clean dependency install and audit (npm registry DNS unavailable in review environment).
-- [ ] Real local speech synthesis and human listening QA on this exact review copy.
-- [ ] OAuth and authenticated MCP transport integration tests in a dedicated non-production instance.
+- [x] Copyright owner authorized open-source redistribution of original code under Apache-2.0.
+- [x] Owner confirmed four-voice v0.5.8 baseline and approved source-only distribution with independent user installations; no external access to Cube.bg.
+- [x] Locked dependency install; MCP SDK 1.32.0 and Zod 4.6.7; n8n dependency chain removed.
+- [x] npm audit reported 0 known vulnerabilities on the review date.
+- [x] Source/component, OAuth, authenticated MCP artifact and negative HTTP/session/signed-artifact checks passed on the reviewed runtime commit 2497f18c91929bdb0169d1122145ad18eedef592.
+- [x] Official model SHA-256 verified; 358 inference files compared to the original distribution, 0 differences.
+- [x] Corrected isolated-word regression tests, synthetic audio, WAV headers, hashes and clipping checks passed. Owner confirmed the corrected audio files sound good on 2026-12-07; every new batch still requires human listening QA.
+- [x] Reachable Git history scan passed (102 blobs, 18 commits, no scope findings or Gitleaks detections) at the reviewed commit.
+- [x] Installed license inventory: 94 packages, 0 metadata discrepancies. Documented missing standalone sherpa-onnx npm notice and unresolved upstream eSpeak NG data revision.
+- [x] Reproducible installation instructions and English/Bulgarian documentation; runtime tested from the committed lock and fixed model digest in CI.
+- [x] Owner authorized finalization of the source edition after listening review.
 
-## Required before publication
+## Scope and known limitations
 
-- [x] Owner confirmed v0.5.8 (four voices) is the intended public baseline; no v0.5.9 parity is claimed.
-- [x] Owner confirmed copyright ownership and authorized open-source redistribution. Apache-2.0 selected for original code; third-party obligations still require independent review.
-- [ ] Verify all dependency licenses, the Kokoro v0.19 export and bundled eSpeak NG data provenance; retain upstream notices and do not bundle model assets in Git. See https://github.com/k2-fsa/sherpa-onnx/issues/4002 and https://app.unpkg.com/n8n-nodes-ttsbro@0.1.6/files/package.json.
-- [ ] Upgrade the pinned MCP SDK from 1.30.0 to a supported patched version (at least 1.32.0 for the listed advisories), review upstream changes, and configure input limits. See https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq and https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453. Review the full security advisory list and the remaining locked dependencies. The precise applicability of each issue requires testing the server's own middleware and configuration.
-- [ ] Review authentication, token and session isolation, authorization for job artifacts, signed-link handling, request limits, queue bounds, timeouts, retention, filesystem permissions and restart behavior. This is presently designed for a controlled deployment, not a public multi-tenant service.
-- [ ] Remove or generalize environment-specific references and configuration from the public tree; scan all files and Git history with a dedicated secret scanner.
-- [ ] Validate English setup instructions on a fresh machine, run unit and integration tests, and produce synthetic example audio with human listening approval.
-- [ ] Obtain explicit owner approval before switching the GitHub repository to public. Do not claim external users, contributions, downloads or adoption without evidence.
-
-## Program eligibility
-
-A private source import is not public open-source activity. A public release with a valid license and genuine ongoing maintenance is a prerequisite for the intended application; it does not guarantee approval or ecosystem-impact eligibility.
+- Not a public multi-tenant service: trusted clients of a single operator share instance-wide job access. Deploy separate instances for separate trust domains.
+- Resource limits are defense in depth; not all load, deadline, restart and OAuth edge cases are independently stress tested. Operators must secure ingress, storage and quotas.
+- Exact upstream eSpeak NG snapshot remains unresolved. Do not redistribute combined model/data/runtime bundles under this repository's Apache-2.0 license. Users obtain upstream assets independently.
+- Dependency audit and secret scan results are dated; neither establishes absolute security. Review advisories before deploying.
+- Public visibility is a separate repository owner action. No claim of external adoption or program eligibility is made. See [release evidence](RELEASE-REVIEW.md).

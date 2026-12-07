@@ -12,11 +12,10 @@
     "test:oauth": "node tests/oauth-smoke-test.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.30.0",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "express": "5.2.1",
-    "n8n-nodes-ttsbro": "0.1.6",
     "sherpa-onnx": "1.10.42",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "engines": {
     "node": ">=20.0.0"

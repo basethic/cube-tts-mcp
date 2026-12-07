@@ -1,0 +1,89 @@
+name: Dependency, model and audio validation
+on:
+  push:
+    branches:
+      - review/mcp-sdk-1.32.0
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exactly the committed reviewed dependency lock
+        run: |
+          npm ci --ignore-scripts
+          node -e "const p=require('./package-lock.json').packages; if(Object.keys(p).some(k=>k.includes('n8n-workflow')||k.includes('n8n-nodes-ttsbro'))) throw Error('Unexpected n8n dependency'); console.log('No n8n dependency chain')"
+      - name: Preserve candidate package manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-lock
+          path: |
+            package.json
+            package-lock.json
+          retention-days: 7
+      - name: Source and component checks
+        run: |
+          node --check src/mcp-server.mjs
+          npm test
+      - name: Local OAuth and MCP smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CUBE_TTS_TOKEN="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+          export CUBE_TTS_SIGNING_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+          export CUBE_TTS_OAUTH_PASSWORD="$(node -e "console.log(require('node:crypto').randomBytes(24).toString('hex'))")"
+          export CUBE_TTS_HOST=127.0.0.1
+          export CUBE_TTS_PORT=31415
+          export CUBE_TTS_PUBLIC_BASE_URL=http://127.0.0.1:31415
+          export CUBE_TTS_JOBS_DIR="$RUNNER_TEMP/cube-tts-jobs"
+          export CUBE_TTS_MAX_SESSIONS=16
+          export CUBE_TTS_TEST_BASE_URL="$CUBE_TTS_PUBLIC_BASE_URL"
+          export CUBE_TTS_TEST_TOKEN="$CUBE_TTS_TOKEN"
+          export CUBE_TTS_TEST_JOBS_DIR="$CUBE_TTS_JOBS_DIR"
+          node app.js > "$RUNNER_TEMP/cube-tts-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS "$CUBE_TTS_PUBLIC_BASE_URL/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$CUBE_TTS_PUBLIC_BASE_URL/health"
+          npm run test:oauth
+          npm run test:artifact-mcp
+          node tests/self-hosted-limits-test.mjs
+      - name: Verify and install upstream Kokoro archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/install-model.sh
+          sha256sum models/kokoro-int8-en-v0_19/{model.int8.onnx,voices.bin,tokens.txt}
+      - name: Compare original model assets without installing the old package
+        shell: bash
+        run: |
+          set -euo pipefail
+          old="$RUNNER_TEMP/old-model-package.tgz"
+          curl --fail --silent --show-error --location --retry 3 https://registry.npmjs.org/n8n-nodes-ttsbro/-/n8n-nodes-ttsbro-0.1.6.tgz -o "$old"
+          test "$(openssl dgst -sha512 -binary "$old" | openssl base64 -A)" = "v7J+fqEzk3z9Qci3MdwdBUXxUG9i8yjABMFwWR+PS2OR70xpFtXxnp6bUZTeZbB1rxLGeZjZmzaYh9ZP4xEiJg=="
+          python3 scripts/compare-model-assets.py "$old" models/kokoro-int8-en-v0_19
+      - name: Synthetic local speech generation
+        run: |
+          npm run generate -- --manifest examples/release-audio-qa.json --output-dir "$RUNNER_TEMP/cube-tts-audio"
+          node tests/verify-release-audio.mjs "$RUNNER_TEMP/cube-tts-audio"
+      - name: Preserve synthetic listening samples
+        uses: actions/upload-artifact@v4
+        with:
+          name: corrected-word-listening-samples
+          path: ${{ runner.temp }}/cube-tts-audio
+          retention-days: 7
+      - name: Audit locked dependencies
+        if: always()
+        run: npm audit --omit=dev --audit-level=high

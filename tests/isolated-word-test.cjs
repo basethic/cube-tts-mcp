@@ -92,4 +92,25 @@ assert.throws(
   /isolated_word_target_activity_not_found/,
 );
 
-console.log('Isolated-word adaptive-edge cleanup test passed.');
+// Regression: a strong initial /s/ must not be mistaken for the final /s/.
+// The original detector selected the high-to-low transition before the vowel.
+const socks = concatenate([
+  silence(140), tone(150, 6500, 0.28), tone(240, 190, 0.30),
+  silence(70), tone(55, 1300, 0.18), tone(120, 6500, 0.24), silence(250),
+]);
+for (const word of ['socks', 'six', 'snow', 'star', 'zoo', 'city']) {
+  const cleaned = cleanDirectWord(socks, sampleRate, word);
+  assert.equal(cleaned.metrics.lexical_preservation_guard, 'lexical_sibilant_onset');
+  assert.equal(cleaned.metrics.sibilant_tail_cleanup, false);
+  assert(cleaned.metrics.cleaned_duration_seconds >= 0.60, word + ': lexical activity was truncated');
+  assert(cleaned.metrics.removed_leading_ms <= 140);
+  assert(cleaned.metrics.removed_trailing_ms <= 250);
+}
+// A meaningful later voiced segment after an internal gap must not be lost.
+const multiSegment = concatenate([
+  silence(60), tone(250, 190, 0.30), silence(150), tone(280, 220, 0.28), silence(100),
+]);
+const safeMulti = cleanDirectWord(multiSegment, sampleRate, 'button');
+assert.equal(safeMulti.metrics.lexical_preservation_guard, 'strong_activity_preservation');
+assert(safeMulti.metrics.cleaned_duration_seconds >= 0.65);
+console.log('Isolated-word adaptive-edge and lexical-preservation regression tests passed.');
