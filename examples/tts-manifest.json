@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "voice": "george",
+  "speed": 0.95,
+  "leading_padding_ms": 120,
+  "trailing_padding_ms": 350,
+  "target_peak_dbfs": -3,
+  "items": [
+    {
+      "id": "statement-01",
+      "filename": "statement-01.wav",
+      "text": "Hello. My name is George."
+    },
+    {
+      "id": "question-01",
+      "filename": "question-01.wav",
+      "text": "What's your name?"
+    },
+    {
+      "id": "exclamation-01",
+      "filename": "exclamation-01.wav",
+      "text": "It's lovely to meet you!"
+    }
+  ]
+}

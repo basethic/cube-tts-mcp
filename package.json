@@ -1,0 +1,25 @@
+{
+  "name": "cube-local-tts-generator",
+  "version": "0.5.8",
+  "private": true,
+  "description": "Local British English Kokoro TTS generator and MCP tool for Cube.bg",
+  "type": "module",
+  "scripts": {
+    "generate": "node src/cli.cjs",
+    "mcp": "node app.js",
+    "test": "node src/self-test.cjs && node tests/isolated-word-test.cjs && node tests/voice-fallback-test.cjs && node tests/artifacts-test.mjs",
+    "test:artifact-mcp": "node tests/mcp-artifact-smoke-test.mjs",
+    "test:oauth": "node tests/oauth-smoke-test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "express": "5.2.1",
+    "n8n-nodes-ttsbro": "0.1.6",
+    "sherpa-onnx": "1.10.42",
+    "zod": "4.4.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,22 @@
+{
+  "version": "v0.5.7-regression",
+  "voice": "isabella",
+  "speed": 1.0,
+  "items": [
+    {"id":"they-i","filename":"they-i.wav","text":"they","mode":"isolated_word"},
+    {"id":"we-i","filename":"we-i.wav","text":"we","mode":"isolated_word"},
+    {"id":"she-i","filename":"she-i.wav","text":"she","mode":"isolated_word"},
+    {"id":"us-i","filename":"us-i.wav","text":"us","mode":"isolated_word"},
+    {"id":"this-i","filename":"this-i.wav","text":"this","mode":"isolated_word"},
+    {"id":"its-i","filename":"its-i.wav","text":"its","mode":"isolated_word"},
+    {"id":"his-i","filename":"his-i.wav","text":"his","mode":"isolated_word"},
+    {"id":"class-i","filename":"class-i.wav","text":"class","mode":"isolated_word"},
+    {"id":"friendship-i","filename":"friendship-i.wav","text":"friendship","mode":"isolated_word"},
+    {"id":"you-i","filename":"you-i.wav","text":"you","mode":"isolated_word"},
+    {"id":"it-i","filename":"it-i.wav","text":"it","mode":"isolated_word"},
+    {"id":"he-i","filename":"he-i.wav","text":"he","mode":"isolated_word"},
+    {"id":"book-i","filename":"book-i.wav","text":"book","mode":"isolated_word"},
+    {"id":"book-l","filename":"book-l.wav","text":"book","mode":"isolated_word","voice":"lewis"},
+    {"id":"phrase-g","filename":"phrase-g.wav","text":"My friend.","mode":"normal","voice":"george"}
+  ]
+}

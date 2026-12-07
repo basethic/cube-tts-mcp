@@ -1,0 +1,13 @@
+{
+  "version": "isolated-word-pilot-v2",
+  "voice": "isabella",
+  "speed": 1.0,
+  "target_peak_dbfs": -3,
+  "items": [
+    {"id":"team-pilot","filename":"team-pilot.wav","text":"team","mode":"isolated_word"},
+    {"id":"book-pilot","filename":"book-pilot.wav","text":"book","mode":"isolated_word"},
+    {"id":"friendship-pilot","filename":"friendship-pilot.wav","text":"friendship","mode":"isolated_word"},
+    {"id":"class-pilot","filename":"class-pilot.wav","text":"class","mode":"isolated_word"},
+    {"id":"unemployment-pilot","filename":"unemployment-pilot.wav","text":"unemployment","mode":"isolated_word"}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": "raw-word-diagnostic-v1",
+  "voice": "isabella",
+  "speed": 1.0,
+  "leading_padding_ms": 60,
+  "trailing_padding_ms": 160,
+  "target_peak_dbfs": -3,
+  "items": [
+    {"id":"team-bare","filename":"team-A-bare.wav","text":"team"},
+    {"id":"team-period","filename":"team-B-period.wav","text":"Team."},
+    {"id":"book-bare","filename":"book-A-bare.wav","text":"book"},
+    {"id":"book-period","filename":"book-B-period.wav","text":"Book."},
+    {"id":"friendship-bare","filename":"friendship-A-bare.wav","text":"friendship"},
+    {"id":"friendship-period","filename":"friendship-B-period.wav","text":"Friendship."}
+  ]
+}

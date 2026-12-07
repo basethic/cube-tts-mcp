@@ -2,7 +2,7 @@
 
 A self-hosted British English text-to-speech (TTS) generator and Model Context Protocol (MCP) server for reproducible educational audio workflows. Developed for Cube.bg, it uses Kokoro through sherpa-onnx rather than a paid cloud TTS API.
 
-> **Private review snapshot: v0.5.8.** This is a source-import candidate, not an open-source release or a security approval. Version 0.5.8 (four voices) is the owner-approved baseline. The full source import is pending; installation commands below describe the prepared package, not the current repository. Do not expose this version to the public internet until the [publication checklist](PUBLICATION-CHECKLIST.md) is resolved.
+> **Private review snapshot: v0.5.8.** This is a source-import candidate, not an open-source release or a security approval. Version 0.5.8 (four voices) is the owner-approved baseline. Do not expose this version to the public internet until the [publication checklist](PUBLICATION-CHECKLIST.md) is resolved.
 
 ## Features
 
@@ -67,4 +67,4 @@ Poll a queued job until `technical_generation_complete` or `failed`, retrieve ea
 
 ## License and status
 
-The copyright owner has authorized open-source redistribution of the original project code. Apache-2.0 is selected for that code and the prepared source package includes the license text. This repository remains private pending import, dependency/model provenance review and security testing. Third-party components retain their applicable licenses; installed dependencies and model assets are not included.
+The original project code is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Copyright 2026 Dimo Dimov. This private review snapshot is not yet a public release. Third-party dependencies and model assets retain their respective licenses and are not relicensed here. Model weights and installed runtime files are not included. Publication remains subject to dependency/model provenance review and security testing.

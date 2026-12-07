@@ -1,0 +1,82 @@
+{
+  "version": "1.0",
+  "voice": "george",
+  "speed": 0.95,
+  "leading_padding_ms": 120,
+  "trailing_padding_ms": 350,
+  "target_peak_dbfs": -3,
+  "items": [
+    {
+      "id": "emma-statement",
+      "filename": "emma-statement.wav",
+      "text": "Hello. My name is Emma.",
+      "voice": "emma"
+    },
+    {
+      "id": "emma-question",
+      "filename": "emma-question.wav",
+      "text": "What's your name?",
+      "voice": "emma"
+    },
+    {
+      "id": "emma-exclamation",
+      "filename": "emma-exclamation.wav",
+      "text": "It's lovely to meet you!",
+      "voice": "emma"
+    },
+    {
+      "id": "isabella-statement",
+      "filename": "isabella-statement.wav",
+      "text": "Hello. My name is Isabella.",
+      "voice": "isabella"
+    },
+    {
+      "id": "isabella-question",
+      "filename": "isabella-question.wav",
+      "text": "What's your name?",
+      "voice": "isabella"
+    },
+    {
+      "id": "isabella-exclamation",
+      "filename": "isabella-exclamation.wav",
+      "text": "It's lovely to meet you!",
+      "voice": "isabella"
+    },
+    {
+      "id": "george-statement",
+      "filename": "george-statement.wav",
+      "text": "Hello. My name is George.",
+      "voice": "george"
+    },
+    {
+      "id": "george-question",
+      "filename": "george-question.wav",
+      "text": "What's your name?",
+      "voice": "george"
+    },
+    {
+      "id": "george-exclamation",
+      "filename": "george-exclamation.wav",
+      "text": "It's lovely to meet you!",
+      "voice": "george"
+    },
+    {
+      "id": "lewis-statement",
+      "filename": "lewis-statement.wav",
+      "text": "Hello. My name is Lewis.",
+      "voice": "lewis"
+    },
+    {
+      "id": "lewis-question",
+      "filename": "lewis-question.wav",
+      "text": "What's your name?",
+      "voice": "lewis"
+    },
+    {
+      "id": "lewis-exclamation",
+      "filename": "lewis-exclamation.wav",
+      "text": "It's lovely to meet you!",
+      "voice": "lewis"
+    }
+  ]
+}
