@@ -1,8 +1,8 @@
-# Cube TTS MCP — npm distribution candidate
+# Cube TTS MCP — npm preview
 
-**Not yet published to npm or the MCP Registry.** Proposed package: `@basethic/cube-tts-mcp@0.5.8-registry.1`; proposed MCP name: `io.github.basethic/cube-tts-mcp`. The npm account/scope must be verified by the owner before publication. This candidate packages the four-voice v0.5.8 source edition. No Cube.bg inference endpoint or credentials are provided.
+**Published preview, 2026-12-07.** The maintainer received npm publication confirmation and the official MCP publisher reported successful registration. Package: [`@basethic/cube-tts-mcp@0.5.8-registry.1`](https://www.npmjs.com/package/@basethic/cube-tts-mcp); MCP name: `io.github.basethic/cube-tts-mcp`. This preview packages the four-voice v0.5.8 source edition. No Cube.bg inference endpoint or credentials are provided. See [the publication record](https://github.com/basethic/cube-tts-mcp/pull/10) for test evidence and the reviewed artifact.
 
-## Operator installation (after npm publication)
+## Operator installation
 
 Linux x86_64, Node.js 22+, Python 3.12+, bash, curl, coreutils and network access to the public npm registry and the original model release for initial setup. Use a dedicated account and directory. Do not copy model weights, npm dependencies or generated audio into the npm package.
 
@@ -21,7 +21,7 @@ The package writes model assets, OAuth state and jobs beneath `CUBE_TTS_DATA_DIR
 
 The original source is Apache-2.0. See THIRD-PARTY-NOTICES.md; model weights, phonemization data and installed runtime dependencies have their own licenses and are not bundled. Read SECURITY.md for trust boundaries. Human listening review is required. This is a trusted single-operator server, not a multi-tenant SaaS.
 
-## Maintainer release steps
+## Maintainer release steps for future versions
 
 1. Confirm ownership/availability of the proposed npm scope and package name; adjust metadata together if needed.
 2. Review the build-only CI result and source tarball. Review any new dependency findings; never publish failing candidates.
