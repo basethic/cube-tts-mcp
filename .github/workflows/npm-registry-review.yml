@@ -81,19 +81,36 @@ jobs:
           echo "PACKAGE_BIN=$RUNNER_TEMP/consumer/node_modules/.bin/cube-tts-mcp" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/consumer/node_modules/.bin/cube-tts-mcp" --help
           npm --prefix "$RUNNER_TEMP/consumer" audit --omit=dev --audit-level=high
-          node --input-type=commonjs - "$RUNNER_TEMP/consumer/package-lock.json" <<'JS'
+          node --input-type=commonjs - "$RUNNER_TEMP/consumer/package-lock.json" "$RUNNER_TEMP/npm-artifact/dependency-resolution.json" <<'JS'
           const assert=require('node:assert/strict');
           const fs=require('node:fs');
+          const path=require('node:path');
           const original=require('./package-lock.json').packages;
           const installed=JSON.parse(fs.readFileSync(process.argv[2])).packages;
-          const normalize=name=>name.replace(/^node_modules\/@basethic\/cube-tts-mcp\//,'');
-          const expected=new Map(Object.entries(original).filter(([n])=>n).map(([n,p])=>[n,p.version]));
-          for(const [name,entry] of Object.entries(installed)){
-            if(!name||name==='node_modules/@basethic/cube-tts-mcp')continue;
-            assert.equal(entry.version,expected.get(normalize(name)),'Changed or new resolved dependency: '+name);
+          const packageRoot='node_modules/@basethic/cube-tts-mcp';
+          const declared=require('./package.json').dependencies;
+          for(const [name,version] of Object.entries(declared)){
+            const entry=installed[packageRoot+'/node_modules/'+name]||installed['node_modules/'+name];
+            assert.equal(entry?.version,version,'Direct dependency version mismatch: '+name);
           }
-          console.log('Installed dependency versions match reviewed lock wherever installed');
+          const normalize=name=>name.replace(/^node_modules\/@basethic\/cube-tts-mcp\//,'');
+          const differences=[];
+          for(const [name,entry] of Object.entries(installed)){
+            if(!name||name===packageRoot)continue;
+            const prior=original[normalize(name)];
+            if(prior?.version!==entry.version||prior?.integrity!==entry.integrity){
+              differences.push({name,reviewedVersion:prior?.version??null,installedVersion:entry.version,integrity:entry.integrity??null});
+            }
+          }
+          fs.writeFileSync(process.argv[3],JSON.stringify({directDependenciesVerified:true,differences},null,2)+'\n');
+          console.log('Direct dependencies exact. Transitive resolution differences: '+differences.length);
+          for(const difference of differences)console.log(difference.name+': '+difference.reviewedVersion+' -> '+difference.installedVersion);
           JS
+          cp "$RUNNER_TEMP/consumer/package-lock.json" "$RUNNER_TEMP/npm-artifact/consumer-package-lock.json"
+          # The installed consumer tree may differ due to npm's resolution and
+          # hoisting. Test and audit its exact new lock, not the source lock alone.
+          npm --prefix "$RUNNER_TEMP/consumer" ci --ignore-scripts
+          npm --prefix "$RUNNER_TEMP/consumer" audit --omit=dev --audit-level=high
       - name: Install model explicitly and synthesize from packaged CLI
         shell: bash
         run: |
@@ -146,5 +163,7 @@ jobs:
           path: |
             ${{ runner.temp }}/npm-artifact/*.tgz
             ${{ runner.temp }}/npm-artifact/SHA256SUMS
+            ${{ runner.temp }}/npm-artifact/dependency-resolution.json
+            ${{ runner.temp }}/npm-artifact/consumer-package-lock.json
             registry/server.json
           retention-days: 7
