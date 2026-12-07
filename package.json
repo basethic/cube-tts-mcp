@@ -14,7 +14,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.0",
     "express": "5.2.1",
-    "sherpa-onnx": "1.10.42",
+    "sherpa-onnx": "2.0.3",
     "zod": "4.6.7"
   },
   "engines": {
