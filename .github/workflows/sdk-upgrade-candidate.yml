@@ -17,9 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve patched SDK and install from the generated lock
+      - name: Install candidate from the committed lock
         run: |
-          npm install --package-lock-only --ignore-scripts --save-exact @modelcontextprotocol/sdk@1.32.0
           npm ci --ignore-scripts
           node -p "require('./package.json').dependencies['@modelcontextprotocol/sdk']"
       - name: Preserve candidate package manifests
