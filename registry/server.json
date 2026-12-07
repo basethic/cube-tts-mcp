@@ -1,0 +1,63 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.basethic/cube-tts-mcp",
+  "title": "Cube TTS MCP",
+  "description": "Self-hosted British English TTS for batch and vocabulary audio, with four voices.",
+  "repository": {
+    "url": "https://github.com/basethic/cube-tts-mcp",
+    "source": "github"
+  },
+  "version": "0.5.8-registry.1",
+  "websiteUrl": "https://github.com/basethic/cube-tts-mcp",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@basethic/cube-tts-mcp",
+      "version": "0.5.8-registry.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://127.0.0.1:31415/mcp",
+        "headers": [
+          {
+            "name": "Authorization",
+            "description": "Bearer followed by the same locally generated operator token.",
+            "isRequired": true,
+            "isSecret": true
+          }
+        ]
+      },
+      "environmentVariables": [
+        {
+          "name": "CUBE_TTS_TOKEN",
+          "description": "Your random operator token, at least 32 characters.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "CUBE_TTS_SIGNING_SECRET",
+          "description": "A different random signing secret, at least 32 characters.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "CUBE_TTS_OAUTH_PASSWORD",
+          "description": "A separate random OAuth password, at least 16 characters.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "CUBE_TTS_DATA_DIR",
+          "description": "Absolute writable directory for your instance; defaults to your user data directory.",
+          "isRequired": false
+        },
+        {
+          "name": "CUBE_TTS_MODEL_DIR",
+          "description": "Optional absolute directory of the locally installed model.",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

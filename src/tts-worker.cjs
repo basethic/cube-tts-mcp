@@ -23,7 +23,7 @@ function parseArgs(argv) {
 }
 
 function runtimePaths() {
-  const sherpaDir = path.join(ROOT, 'node_modules', 'sherpa-onnx');
+  const sherpaDir = path.dirname(require.resolve('sherpa-onnx'));
   const modelDir = path.resolve(process.env.CUBE_TTS_MODEL_DIR || path.join(ROOT, 'models', 'kokoro-int8-en-v0_19'));
   const runtime = {
     sherpaDir,

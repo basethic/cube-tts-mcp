@@ -1,0 +1,169 @@
+name: npm distribution candidate (build only)
+on:
+  push:
+    branches: [review/npm-registry]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'registry/**'
+      - 'bin/**'
+      - 'scripts/stage-npm-candidate.mjs'
+      - '.github/workflows/npm-registry-review.yml'
+      - 'src/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install original locked dependencies and run component tests
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          node --check bin/cube-tts-mcp.mjs
+      - name: Validate proposed registry metadata against official schema
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --fail --silent --show-error --location --max-time 60 https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json -o "$RUNNER_TEMP/server.schema.json"
+          node --input-type=commonjs - "$RUNNER_TEMP/server.schema.json" <<'JS'
+          const fs=require('node:fs');
+          const Ajv=require('ajv');
+          const ajv=new Ajv({strict:false,allErrors:true});
+          require('ajv-formats')(ajv);
+          const schema=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const metadata=JSON.parse(fs.readFileSync('registry/server.json','utf8'));
+          const validate=ajv.compile(schema);
+          if(!validate(metadata))throw Error(JSON.stringify(validate.errors));
+          if(metadata.remotes?.length||metadata.packages[0].transport.url!=='http://127.0.0.1:31415/mcp')throw Error('Local-only distribution expected');
+          console.log('Official schema valid; no remote service advertised');
+          JS
+      - name: Stage and pack the source-only npm artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/stage-npm-candidate.mjs "$RUNNER_TEMP/staged"
+          mkdir "$RUNNER_TEMP/npm-artifact"
+          (cd "$RUNNER_TEMP/staged" && npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/npm-artifact") > "$RUNNER_TEMP/pack.json"
+          artifact="$RUNNER_TEMP/npm-artifact/$(node -p "require('$RUNNER_TEMP/pack.json')[0].filename")"
+          echo "TARBALL=$artifact" >> "$GITHUB_ENV"
+          python3 - "$artifact" <<'PY'
+          import json, pathlib, sys, tarfile
+          with tarfile.open(sys.argv[1], 'r:gz') as archive:
+              names = [m.name for m in archive.getmembers() if m.isfile()]
+              assert all(n.startswith('package/') and not any(p in ('node_modules','models','var','jobs','output','.git','.github') for p in pathlib.PurePosixPath(n).parts) for n in names)
+              assert not any(n.lower().endswith(('.wav','.mp3','.onnx','.wasm','.pem','.key','.bin','.zip')) for n in names)
+              assert {'package/package.json','package/npm-shrinkwrap.json','package/server.json','package/bin/cube-tts-mcp.mjs','package/LICENSE','package/scripts/install-model.sh'} <= set(names)
+              manifest=json.load(archive.extractfile('package/package.json'))
+              metadata=json.load(archive.extractfile('package/server.json'))
+              lock=json.load(archive.extractfile('package/npm-shrinkwrap.json'))
+              assert manifest['mcpName']==metadata['name']
+              assert manifest['name']==metadata['packages'][0]['identifier']==lock['name']
+              assert manifest['version']==metadata['version']==lock['version']
+              assert not manifest.get('scripts') and not manifest.get('bundledDependencies')
+              print(f'Source-only archive: {len(names)} files, no bundled model, runtime, jobs, or media')
+          PY
+          (cd "$RUNNER_TEMP/npm-artifact" && sha256sum ./*.tgz > SHA256SUMS)
+      - name: Install packed artifact into a new user project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/consumer"
+          printf '{"name":"package-test-consumer","version":"1.0.0","private":true}\n' > "$RUNNER_TEMP/consumer/package.json"
+          npm --prefix "$RUNNER_TEMP/consumer" install --ignore-scripts "$TARBALL"
+          echo "PACKAGE_BIN=$RUNNER_TEMP/consumer/node_modules/.bin/cube-tts-mcp" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/consumer/node_modules/.bin/cube-tts-mcp" --help
+          npm --prefix "$RUNNER_TEMP/consumer" audit --omit=dev --audit-level=high
+          node --input-type=commonjs - "$RUNNER_TEMP/consumer/package-lock.json" "$RUNNER_TEMP/npm-artifact/dependency-resolution.json" <<'JS'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const path=require('node:path');
+          const original=require('./package-lock.json').packages;
+          const installed=JSON.parse(fs.readFileSync(process.argv[2])).packages;
+          const packageRoot='node_modules/@basethic/cube-tts-mcp';
+          const declared=require('./package.json').dependencies;
+          for(const [name,version] of Object.entries(declared)){
+            const entry=installed[packageRoot+'/node_modules/'+name]||installed['node_modules/'+name];
+            assert.equal(entry?.version,version,'Direct dependency version mismatch: '+name);
+          }
+          const normalize=name=>name.replace(/^node_modules\/@basethic\/cube-tts-mcp\//,'');
+          const differences=[];
+          for(const [name,entry] of Object.entries(installed)){
+            if(!name||name===packageRoot)continue;
+            const prior=original[normalize(name)];
+            if(prior?.version!==entry.version||prior?.integrity!==entry.integrity){
+              differences.push({name,reviewedVersion:prior?.version??null,installedVersion:entry.version,integrity:entry.integrity??null});
+            }
+          }
+          fs.writeFileSync(process.argv[3],JSON.stringify({directDependenciesVerified:true,differences},null,2)+'\n');
+          console.log('Direct dependencies exact. Transitive resolution differences: '+differences.length);
+          for(const difference of differences)console.log(difference.name+': '+difference.reviewedVersion+' -> '+difference.installedVersion);
+          JS
+          cp "$RUNNER_TEMP/consumer/package-lock.json" "$RUNNER_TEMP/npm-artifact/consumer-package-lock.json"
+          # The installed consumer tree may differ due to npm's resolution and
+          # hoisting. Test and audit its exact new lock, not the source lock alone.
+          npm --prefix "$RUNNER_TEMP/consumer" ci --ignore-scripts
+          npm --prefix "$RUNNER_TEMP/consumer" audit --omit=dev --audit-level=high
+      - name: Install model explicitly and synthesize from packaged CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CUBE_TTS_DATA_DIR="$RUNNER_TEMP/instance"
+          "$PACKAGE_BIN" install-model
+          "$PACKAGE_BIN" generate --manifest examples/tts-manifest.json --output-dir "$RUNNER_TEMP/generated"
+          node --input-type=commonjs - "$RUNNER_TEMP/generated" <<'JS'
+          const fs=require('node:fs');
+          const path=require('node:path');
+          const assert=require('node:assert/strict');
+          const dir=process.argv[2];
+          const report=JSON.parse(fs.readFileSync(path.join(dir,'tts-generation-report.json'),'utf8'));
+          assert.equal(report.status,'technical_generation_complete');
+          assert.equal(report.items.length,3);
+          for(const item of report.items){
+            const wav=fs.readFileSync(path.join(dir,item.filename));
+            assert.equal(wav.toString('ascii',0,4),'RIFF');
+            assert.equal(wav.readUInt32LE(24),24000);
+          }
+          console.log('Three real audio files generated by installed package; listening QA remains required.');
+          JS
+      - name: Validate local authenticated MCP from installed package
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CUBE_TTS_DATA_DIR="$RUNNER_TEMP/instance"
+          export CUBE_TTS_TOKEN="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+          export CUBE_TTS_SIGNING_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+          export CUBE_TTS_OAUTH_PASSWORD="$(node -e "console.log(require('node:crypto').randomBytes(24).toString('hex'))")"
+          export CUBE_TTS_TEST_BASE_URL=http://127.0.0.1:31415
+          export CUBE_TTS_TEST_TOKEN="$CUBE_TTS_TOKEN"
+          export CUBE_TTS_TEST_JOBS_DIR="$CUBE_TTS_DATA_DIR/jobs"
+          "$PACKAGE_BIN" start > "$RUNNER_TEMP/package-server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS "$CUBE_TTS_TEST_BASE_URL/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$CUBE_TTS_TEST_BASE_URL/health"
+          npm run test:oauth
+          npm run test:artifact-mcp
+          test -f "$CUBE_TTS_DATA_DIR/var/oauth/state.json"
+          test ! -e "$RUNNER_TEMP/consumer/node_modules/@basethic/cube-tts-mcp/var"
+      - name: Preserve reviewed package and metadata for owner
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-source-candidate
+          path: |
+            ${{ runner.temp }}/npm-artifact/*.tgz
+            ${{ runner.temp }}/npm-artifact/SHA256SUMS
+            ${{ runner.temp }}/npm-artifact/dependency-resolution.json
+            ${{ runner.temp }}/npm-artifact/consumer-package-lock.json
+            registry/server.json
+          retention-days: 7
