@@ -1,4 +1,4 @@
-# Release candidate review — 2026-12-07
+# Source release validation — 2026-12-07
 
 Source baseline: v0.5.8, four en-GB voices, owner-approved Apache-2.0 project code.
 Private PR #1: https://github.com/basethic/cube-tts-mcp/pull/1
@@ -30,4 +30,18 @@ Kokoro v0.19 upstream weights are Apache-2.0; eSpeak NG data carries separate GP
 - Listening samples: CI artifact named four-voice-listening-samples. Human listening is still required.
 - Final npm audit: pass, 0 known vulnerabilities.
 
-The committed lock and fixed installer digest are intended to reproduce this result. The full final commit must be retested; public release remains blocked by remaining source security checks, licensing review and manual audio QA. No production changes.
+## Final runtime review and owner acceptance
+
+Reviewed runtime commit: 2497f18c91929bdb0169d1122145ad18eedef592.
+All three workflows completed successfully:
+- [Dependency, model and audio validation](https://github.com/basethic/cube-tts-mcp/actions/runs/47852307843)
+- [Source checks](https://github.com/basethic/cube-tts-mcp/actions/runs/47852308053)
+- [Publication compliance](https://github.com/basethic/cube-tts-mcp/actions/runs/47852308086)
+
+The previous isolated-word crop incorrectly removed much of socks. The regression fix preserves initial sibilant words conservatively and guards against discarded strong speech activity. The final run retained 1.619/1.536/1.400/1.157 seconds for Emma/Isabella/George/Lewis respectively. All 18 test WAVs passed technical validation; the owner confirmed that the corrected audio files sound good on 2026-12-07. These timings are retained signal lengths, not objective intelligibility scores. Human listening remains required for future generated content.
+
+Negative tests verified oversized HTTP request rejection, signed-artifact restrictions, session identity binding and session capacity. Clean install, all component tests, OAuth/MCP checks, model comparison and audio generation succeeded; npm audit again reported 0 known vulnerabilities on the review date.
+
+The compliance workflow scanned 102 reachable blobs and 18 commits with 0 scope findings and no Gitleaks detections. It inspected 94 installed packages with 0 license-metadata discrepancies and one missing standalone notice (sherpa-onnx 1.10.42; see upstream LICENSE). Exact eSpeak NG snapshot provenance remains unresolved and no combined model/data/binary assets are redistributed.
+
+The owner authorized source-only publication for independent self-hosted instances. This final documentation revision does not change runtime code or locked dependencies. The repository is not a hosted API, there is no public Cube.bg inference endpoint or quota, and the production server was not changed. See SECURITY.md for residual deployment risks and limitations.

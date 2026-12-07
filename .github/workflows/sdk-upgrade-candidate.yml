@@ -1,8 +1,9 @@
-name: Dependency and model release candidate
+name: Dependency, model and audio validation
 on:
   push:
     branches:
       - review/mcp-sdk-1.32.0
+      - main
   workflow_dispatch:
 permissions:
   contents: read

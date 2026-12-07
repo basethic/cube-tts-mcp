@@ -2,7 +2,7 @@
 
 A self-hosted British English text-to-speech (TTS) generator and Model Context Protocol (MCP) server for reproducible educational audio workflows. Developed for Cube.bg, it uses Kokoro through sherpa-onnx rather than a paid cloud TTS API.
 
-> **Self-hosted source release candidate based on v0.5.8.** This repository is software, not a hosted API. Cube.bg does not provide an endpoint, access credentials, inference quota or compute to external users. Install and run your own instance on your own hardware or server. This is a single-operator/trusted-client service, not a public multi-tenant SaaS.
+> **v0.5.8 — self-hosted source edition.** This repository is software, not a hosted API. Cube.bg does not provide an endpoint, access credentials, inference quota or compute to external users. Install and run your own instance on your own hardware or server. This is a single-operator/trusted-client service, not a public multi-tenant SaaS.
 
 ## Features
 
@@ -25,9 +25,11 @@ Manifest -> CLI or authenticated MCP endpoint -> sequential batch worker
 
 ## Run locally
 
-Requirements for this snapshot: Linux x86_64, Node.js 20 or later, Python 3.12+, curl, bash, OpenSSL and access to npm and the upstream model release for the initial setup. The runtime can operate offline after installation. Model weights and installed dependencies are not included in this repository.
+Tested on Linux x86_64 with Node.js 22. Requirements: a supported Node.js version (22 LTS recommended), Python 3.12+, Git, curl, bash, OpenSSL and access to npm and the upstream model release for the initial setup. The runtime can operate offline after installation. Model weights and installed dependencies are not included in this repository.
 
 ```sh
+git clone https://github.com/basethic/cube-tts-mcp.git
+cd cube-tts-mcp
 npm ci --ignore-scripts
 npm test
 bash scripts/install-model.sh
@@ -77,8 +79,8 @@ Poll a queued job until `technical_generation_complete` or `failed`, retrieve ea
 - `npm test`: manifest validation, isolated-word edge cleanup, voice fallback, artifact-path and transport tests.
 - `npm run test:oauth`: integration smoke test with its required test environment.
 - `npm run test:artifact-mcp`: authenticated MCP artifact smoke test with a dedicated test instance and required environment variables.
-- [Original Bulgarian documentation](README.bg.md), [historical v0.5.8 test report](TEST-REPORT-0.5.8.md), and [third-party notices](THIRD-PARTY-NOTICES.md).
+- [Bulgarian installation guide](README.bg.md), [historical v0.5.8 test report](TEST-REPORT-0.5.8.md), and [third-party notices](THIRD-PARTY-NOTICES.md).
 
 ## License and status
 
-The original project code is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Copyright 2026 Dimo Dimov. This source-only candidate is not a public hosted service. Third-party dependencies and model assets retain their respective licenses and are not relicensed here. Model weights and installed runtime files are not included. Publication remains subject to dependency/model provenance review and security testing.
+The original project code is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Copyright 2026 Dimo Dimov. This source-only edition is not a hosted service. Third-party dependencies and model assets retain their respective licenses and are not relicensed here. Model weights and installed runtime files are not included. See [release validation](RELEASE-REVIEW.md), [known limitations](SECURITY.md) and [third-party notices](THIRD-PARTY-NOTICES.md). The npm package is intentionally marked `private: true` to prevent accidental npm publication; this does not restrict the Apache-2.0 rights granted for the repository source.

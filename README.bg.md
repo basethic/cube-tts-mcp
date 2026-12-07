@@ -6,10 +6,12 @@
 
 ## Инсталиране на собствена машина
 
-Linux x86_64, Node.js 20+ (CI използва Node.js 22), Python 3.12+, curl, bash.
+Linux x86_64, поддържана версия на Node.js (препоръчва се 22 LTS, проверена в CI), Python 3.12+, Git, curl, bash, OpenSSL.
 
 ```sh
-npm ci
+git clone https://github.com/basethic/cube-tts-mcp.git
+cd cube-tts-mcp
+npm ci --ignore-scripts
 npm test
 bash scripts/install-model.sh
 npm run generate -- --manifest examples/tts-manifest.json --output-dir output/example
