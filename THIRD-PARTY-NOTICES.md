@@ -1,15 +1,20 @@
-# Third-party components
+# Third-party components — release candidate
+The project's original source is Apache-2.0. The dependency lock and downloaded inference assets have their own licenses. Model weights, phonemization data and installed dependencies are not redistributed in this repository.
 
-Cube Local TTS Generator installs and uses these pinned open-source components:
+| Component | Purpose | License |
+| --- | --- | --- |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.10.42 | WASM inference runtime | Apache-2.0 project license; retain dependency-specific notices |
+| [Kokoro v0.19](https://huggingface.co/hexgrad/kLegacy/tree/main/v0.19) | Model weights and voices | Apache-2.0 (see upstream model card/license) |
+| [sherpa-onnx Kokoro export](https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/export-kokoro.yaml) | INT8 model archive and voice mapping | Model's Apache-2.0 license; archive contains separately licensed eSpeak NG data |
+| [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | Phonemization software/data | GPL-3.0-or-later; individual files may carry additional notices |
+| MCP SDK 1.32.0 | MCP server | MIT |
+| Express | HTTP server | MIT |
+| Zod | Input validation | MIT |
 
-| Component | Version / model | Purpose | License |
-| --- | --- | --- | --- |
-| `sherpa-onnx` | 1.10.42 | Local WASM inference runtime | Apache-2.0 |
-| Kokoro English model | `kokoro-en-v0_19` int8 | Speech model and voices | Apache-2.0 |
-| `n8n-nodes-ttsbro` | 0.1.6 | Versioned distribution containing the model assets | Apache-2.0 |
-| eSpeak NG data | supplied with the model package | Text normalization and phonemization data | GPL-3.0 |
-| `@modelcontextprotocol/sdk` | 1.30.0 | MCP server implementation | MIT |
-| Express | 5.2.1 | Local HTTP server | MIT |
-| Zod | 4.4.3 | Input and output validation | MIT |
+Upstream model: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2
 
-The installed npm packages contain their applicable license files and notices. Preserve them with every installed copy. This project does not modify the model weights or third-party runtime code.
+Historical model asset distribution: n8n-nodes-ttsbro 0.1.6 (used in baseline v0.5.8, removed from candidate runtime dependencies). The CI review compares the original pinned tarball with the official archive without installing the n8n package.
+
+The upstream model is a legacy release. Do not treat the archive's model license as a license for eSpeak NG data. Keep all notices and consult the upstream corresponding source and redistribution obligations if shipping a combined binary or model bundle. This is a source-only distribution; it does not offer a bundled runtime. Exact eSpeak snapshot provenance and full installed dependency license review remain open; see PUBLICATION-CHECKLIST.md.
+
+Voice IDs follow https://github.com/k2-fsa/sherpa/blob/master/docs/source/onnx/tts/pretrained_models/kokoro.rst (7–10, British English).

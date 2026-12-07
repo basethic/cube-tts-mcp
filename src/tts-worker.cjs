@@ -24,7 +24,7 @@ function parseArgs(argv) {
 
 function runtimePaths() {
   const sherpaDir = path.join(ROOT, 'node_modules', 'sherpa-onnx');
-  const modelDir = path.join(ROOT, 'node_modules', 'n8n-nodes-ttsbro', 'kokoro-int8-en-v0_19');
+  const modelDir = path.resolve(process.env.CUBE_TTS_MODEL_DIR || path.join(ROOT, 'models', 'kokoro-int8-en-v0_19'));
   const runtime = {
     sherpaDir,
     modelPath: path.join(modelDir, 'model.int8.onnx'),
@@ -40,7 +40,7 @@ function runtimePaths() {
     runtime.tokensPath,
     runtime.dataDir,
   ]) {
-    if (!fs.existsSync(entry)) throw new Error(`Missing local runtime component: ${entry}`);
+    if (!fs.existsSync(entry)) throw new Error(`Missing local runtime component: ${entry}. Install the documented model assets and dependencies first.`);
   }
   return runtime;
 }

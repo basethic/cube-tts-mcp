@@ -17,3 +17,4 @@ coverage/
 *.onnx
 *.bin
 .DS_Store
+models/

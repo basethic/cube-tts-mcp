@@ -1,4 +1,4 @@
-name: SDK upgrade candidate
+name: Dependency and model release candidate
 on:
   push:
     branches:
@@ -17,14 +17,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install candidate from the committed lock
+      - name: Resolve patched dependencies and remove unused n8n chain
         run: |
+          npm install --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only --ignore-scripts || echo 'Remaining findings will be checked by the final audit gate.'
           npm ci --ignore-scripts
-          node -p "require('./package.json').dependencies['@modelcontextprotocol/sdk']"
+          node -e "const p=require('./package-lock.json').packages; if(Object.keys(p).some(k=>k.includes('n8n-workflow')||k.includes('n8n-nodes-ttsbro'))) throw Error('Unexpected n8n dependency'); console.log('No n8n dependency chain')"
       - name: Preserve candidate package manifests
         uses: actions/upload-artifact@v4
         with:
-          name: sdk-1.32.0-candidate-lock
+          name: release-candidate-lock
           path: |
             package.json
             package-lock.json
@@ -57,9 +59,32 @@ jobs:
           curl -fsS "$CUBE_TTS_PUBLIC_BASE_URL/health"
           npm run test:oauth
           npm run test:artifact-mcp
+      - name: Verify and install upstream Kokoro archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/tts-models > "$RUNNER_TEMP/release.json"
+          digest="$(jq -er '.assets[] | select(.name == "kokoro-int8-en-v0_19.tar.bz2") | .digest | select(startswith("sha256:")) | sub("^sha256:";"")' "$RUNNER_TEMP/release.json")"
+          echo "UPSTREAM_MODEL_SHA256=$digest"
+          bash scripts/install-model.sh "$digest"
+          sha256sum models/kokoro-int8-en-v0_19/{model.int8.onnx,voices.bin,tokens.txt}
+      - name: Compare original model assets without installing the old package
+        shell: bash
+        run: |
+          set -euo pipefail
+          old="$RUNNER_TEMP/old-model-package.tgz"
+          curl --fail --silent --show-error --location --retry 3 https://registry.npmjs.org/n8n-nodes-ttsbro/-/n8n-nodes-ttsbro-0.1.6.tgz -o "$old"
+          test "$(openssl dgst -sha512 -binary "$old" | openssl base64 -A)" = "v7J+fqEzk3z9Qci3MdwdBUXxUG9i8yjABMFwWR+PS2OR70xpFtXxnp6bUZTeZbB1rxLGeZjZmzaYh9ZP4xEiJg=="
+          python3 scripts/compare-model-assets.py "$old" models/kokoro-int8-en-v0_19
       - name: Synthetic local speech generation
         run: |
-          npm run generate -- --manifest examples/tts-manifest.json --output-dir "$RUNNER_TEMP/cube-tts-audio"
+          npm run generate -- --manifest examples/release-audio-qa.json --output-dir "$RUNNER_TEMP/cube-tts-audio"
+      - name: Preserve synthetic listening samples
+        uses: actions/upload-artifact@v4
+        with:
+          name: four-voice-listening-samples
+          path: ${{ runner.temp }}/cube-tts-audio
+          retention-days: 7
       - name: Audit locked dependencies
         if: always()
         run: npm audit --omit=dev --audit-level=high

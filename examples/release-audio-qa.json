@@ -1,0 +1,72 @@
+{
+  "version": "1.0",
+  "voice": "lewis",
+  "items": [
+    {
+      "id": "emma-sentence",
+      "filename": "emma-sentence.wav",
+      "voice": "emma",
+      "text": "The children are reading a book."
+    },
+    {
+      "id": "emma-word",
+      "filename": "emma-word.wav",
+      "voice": "emma",
+      "text": "socks",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "isabella-sentence",
+      "filename": "isabella-sentence.wav",
+      "voice": "isabella",
+      "text": "The children are reading a book."
+    },
+    {
+      "id": "isabella-word",
+      "filename": "isabella-word.wav",
+      "voice": "isabella",
+      "text": "socks",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "george-sentence",
+      "filename": "george-sentence.wav",
+      "voice": "george",
+      "text": "The children are reading a book."
+    },
+    {
+      "id": "george-word",
+      "filename": "george-word.wav",
+      "voice": "george",
+      "text": "socks",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "lewis-sentence",
+      "filename": "lewis-sentence.wav",
+      "voice": "lewis",
+      "text": "The children are reading a book."
+    },
+    {
+      "id": "lewis-word",
+      "filename": "lewis-word.wav",
+      "voice": "lewis",
+      "text": "socks",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "fallback-they",
+      "filename": "fallback-they.wav",
+      "voice": "isabella",
+      "text": "they",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "fallback-its",
+      "filename": "fallback-its.wav",
+      "voice": "isabella",
+      "text": "its",
+      "mode": "isolated_word"
+    }
+  ]
+}
