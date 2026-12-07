@@ -203,6 +203,46 @@ function findSibilantTailCut(samples, sampleRate, word, legacyEnd) {
   };
 }
 
+// A direct isolated-word recording already contains only the requested word.
+ // When the lexical onset can resemble a final sibilant, or a proposed crop
+ // would discard strong activity, keep the full non-silent recording. A little
+ // residual breath is safer than silently deleting a phoneme.
+function preserveSpeechEdges(source, sampleRate, word, dominantSeconds, reason) {
+  let first = 0;
+  while (first < source.length && Math.abs(source[first]) <= 1e-5) first += 1;
+  if (first === source.length) throw new Error('isolated_word_target_activity_not_found');
+  const start = Math.max(0, first - Math.round(sampleRate * 0.020));
+  const end = trimExactTrailingSilence(source, sampleRate);
+  const duration = (end - start) / sampleRate;
+  if (duration < 0.10 || duration > 5.0) {
+    throw new Error('isolated_word_preserved_duration_invalid');
+  }
+  return {
+    samples: source.slice(start, end),
+    metrics: {
+      source_duration_seconds: Number((source.length / sampleRate).toFixed(3)),
+      cleaned_duration_seconds: Number(duration.toFixed(3)),
+      removed_leading_ms: Number((start / sampleRate * 1000).toFixed(1)),
+      removed_trailing_ms: Number(((source.length - end) / sampleRate * 1000).toFixed(1)),
+      dominant_activity_seconds: dominantSeconds,
+      detached_presound_removed: false,
+      selected_gap_ms: 0,
+      selected_gap_db: null,
+      onset_cleanup_mode: reason,
+      detached_postsound_removed: false,
+      ending_silence_ms: 0,
+      ending_silence_threshold_db: null,
+      sibilant_tail_cleanup: false,
+      sibilant_transition_ms: null,
+      recommended_fade_in_ms: 8,
+      recommended_fade_out_ms: 8,
+      synthesis_text: buildIsolatedText(word),
+      algorithm: 'conservative_speech_edges_v1',
+      lexical_preservation_guard: reason,
+    },
+  };
+}
+
 function cleanDirectWord(source, sampleRate, requestedWord) {
   if (!(source instanceof Float32Array) || source.length === 0) {
     throw new Error('isolated_word_source_audio_missing');
@@ -216,6 +256,12 @@ function cleanDirectWord(source, sampleRate, requestedWord) {
   const dominantFrames = Math.max(2, Math.ceil(12 / framed.hopMs));
   const dominant = findFirstSustainedAbove(dbValues, -16, dominantFrames);
   if (dominant < 0) throw new Error('isolated_word_dominant_activity_not_found');
+  const dominantSeconds = Number((framed.starts[dominant] / sampleRate).toFixed(4));
+  // Includes socks, six, star, snow, zoo and soft-c words. Never interpret
+  // their initial frication as a final consonant or an expendable pre-sound.
+  if (/^(?:s|z|x|c[eiy])/i.test(word)) {
+    return preserveSpeechEdges(source, sampleRate, word, dominantSeconds, 'lexical_sibilant_onset');
+  }
 
   const silenceRuns = findSilenceRunsBefore(dbValues, dominant, framed.hopMs);
   const lastGap = silenceRuns.length > 0 ? silenceRuns[silenceRuns.length - 1] : null;
@@ -269,7 +315,18 @@ function cleanDirectWord(source, sampleRate, requestedWord) {
 
   const tail = findSibilantTailCut(source, sampleRate, word, legacyEnd);
   const end = tail ? tail.cut : legacyEnd;
-  if (end <= start) throw new Error('isolated_word_boundary_order_invalid');
+  // Do not crop through strong sustained activity outside the proposed
+  // boundaries. This also covers non-sibilant words with internal pauses.
+  const strongFrames = Math.ceil(32 / framed.hopMs);
+  const laterFrame = framed.starts.findIndex((sample) => sample >= end + Math.round(sampleRate * 0.020));
+  const laterStrong = laterFrame >= 0
+    && findFirstSustainedAbove(dbValues, -14, strongFrames, laterFrame) >= 0;
+  const earlierFrames = framed.starts.filter((sample) => sample + framed.windowSamples < start - Math.round(sampleRate * 0.020)).length;
+  const earlierStrong = earlierFrames >= strongFrames
+    && findFirstSustainedAbove(dbValues.slice(0, earlierFrames), -14, strongFrames) >= 0;
+  if (end <= start || laterStrong || earlierStrong) {
+    return preserveSpeechEdges(source, sampleRate, word, dominantSeconds, 'strong_activity_preservation');
+  }
 
   const cleaned = source.slice(start, end);
   const durationSeconds = cleaned.length / sampleRate;
@@ -300,7 +357,7 @@ function cleanDirectWord(source, sampleRate, requestedWord) {
       recommended_fade_in_ms: fadeInMs,
       recommended_fade_out_ms: fadeOutMs,
       synthesis_text: buildIsolatedText(word),
-      algorithm: 'adaptive_onset_v8_tight_plus_sibilant_tail_v8_safe',
+      algorithm: 'adaptive_onset_v9_lexical_preservation',
     },
   };
 }

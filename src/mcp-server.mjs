@@ -21,7 +21,7 @@ const STATUS_ROOT = path.join(JOBS_ROOT, '.status');
 const HOST = process.env.CUBE_TTS_HOST || '127.0.0.1';
 const LISTEN_TARGET = process.env.PORT || process.env.CUBE_TTS_PORT || '31415';
 const TOKEN = process.env.CUBE_TTS_TOKEN || '';
-const SIGNING_SECRET = process.env.CUBE_TTS_SIGNING_SECRET || TOKEN;
+const SIGNING_SECRET = process.env.CUBE_TTS_SIGNING_SECRET || '';
 const OAUTH_PASSWORD = process.env.CUBE_TTS_OAUTH_PASSWORD || '';
 const PUBLIC_BASE = (process.env.CUBE_TTS_PUBLIC_BASE_URL || 'http://127.0.0.1:31415').replace(/\/$/, '');
 const PUBLIC_HOST = new URL(PUBLIC_BASE).hostname;
@@ -43,6 +43,11 @@ const MCP_ARTIFACT_MAX_BYTES = boundedInteger(
   16 * 1024 * 1024,
 );
 const RETENTION_DAYS = boundedInteger(process.env.CUBE_TTS_RETENTION_DAYS, 7, 1, 30);
+const MAX_PENDING_JOBS = boundedInteger(process.env.CUBE_TTS_MAX_PENDING_JOBS, 4, 1, 20);
+const MAX_RETAINED_JOBS = boundedInteger(process.env.CUBE_TTS_MAX_RETAINED_JOBS, 200, 1, 1000);
+const MAX_SESSIONS = boundedInteger(process.env.CUBE_TTS_MAX_SESSIONS, 32, 1, 128);
+const SESSION_IDLE_MS = boundedInteger(process.env.CUBE_TTS_SESSION_IDLE_SECONDS, 900, 60, 3600) * 1000;
+const BATCH_TIMEOUT_MS = boundedInteger(process.env.CUBE_TTS_BATCH_TIMEOUT_SECONDS, 1800, 60, 7200) * 1000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const CONFIGURED_CIMD_ORIGINS = (process.env.CUBE_TTS_CIMD_ALLOWED_ORIGINS || 'https://chatgpt.com')
   .split(',')
@@ -53,15 +58,25 @@ const CIMD_ALLOWED_ORIGINS = [...new Set([
   ...(!IS_PRODUCTION ? [new URL(PUBLIC_BASE).origin] : []),
 ])];
 
-if (IS_PRODUCTION && !TOKEN) throw new Error('CUBE_TTS_TOKEN is required in production');
-if (IS_PRODUCTION && !SIGNING_SECRET) throw new Error('CUBE_TTS_SIGNING_SECRET is required in production');
-if (IS_PRODUCTION && !OAUTH_PASSWORD) throw new Error('CUBE_TTS_OAUTH_PASSWORD is required in production');
+// The source is public; every operator supplies their own instance and credentials.
+if (TOKEN.length < 32 || SIGNING_SECRET.length < 32 || OAUTH_PASSWORD.length < 16
+  || new Set([TOKEN, SIGNING_SECRET, OAUTH_PASSWORD]).size !== 3) {
+  throw new Error('Set three distinct operator-generated secrets: token/signing secret >=32 characters and OAuth password >=16 characters.');
+}
+if (!['127.0.0.1', '::1', 'localhost'].includes(HOST)) {
+  throw new Error('Use a loopback listener and your own authenticated reverse proxy; direct external bind is disabled.');
+}
+if (!IS_PRODUCTION && !['127.0.0.1', '[::1]', 'localhost'].includes(PUBLIC_HOST)) {
+  throw new Error('A non-loopback public base requires NODE_ENV=production and HTTPS.');
+}
+process.umask(0o077);
 if (IS_PRODUCTION && !PUBLIC_BASE.startsWith('https://')) {
   throw new Error('CUBE_TTS_PUBLIC_BASE_URL must use HTTPS in production');
 }
 
-fs.mkdirSync(STATUS_ROOT, { recursive: true });
+fs.mkdirSync(STATUS_ROOT, { recursive: true, mode: 0o700 });
 cleanupExpiredJobs();
+recoverInterruptedJobs();
 
 const oauthService = createOAuthService({
   root: ROOT,
@@ -77,11 +92,28 @@ const oauthService = createOAuthService({
 const TOOL_SECURITY_SCHEMES = oauthService.securitySchemes;
 
 const transports = new Map();
+let initializingSessions = 0;
+let pendingJobs = 0;
 let generationQueue = Promise.resolve();
 
+function pruneSessions() {
+  const cutoff = Date.now() - SESSION_IDLE_MS;
+  for (const [id, record] of transports) {
+    if (record.lastSeen < cutoff && record.inFlight === 0) {
+      transports.delete(id);
+      Promise.resolve(record.transport.close()).catch(() => undefined);
+    }
+  }
+}
+setInterval(pruneSessions, Math.min(SESSION_IDLE_MS, 60000)).unref();
+
+function identityKey(req) {
+  return req.cubeAuth ? `${req.cubeAuth.kind}:${req.cubeAuth.client_id}` : null;
+}
+
 const itemSchema = z.object({
-  id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/),
-  filename: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*\.wav$/i),
+  id: z.string().max(80).regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/),
+  filename: z.string().max(100).regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*\.wav$/i),
   text: z.string().min(1).max(500),
   mode: z.enum(['normal', 'isolated_word']).optional(),
   voice: z.enum(['emma', 'isabella', 'george', 'lewis']).optional(),
@@ -99,7 +131,7 @@ const itemSchema = z.object({
 });
 
 const manifestSchema = z.object({
-  version: z.string().optional(),
+  version: z.string().max(64).optional(),
   voice: z.enum(['emma', 'isabella', 'george', 'lewis']),
   speed: z.number().min(0.75).max(1.25).optional(),
   leading_padding_ms: z.number().min(0).max(1000).optional(),
@@ -185,10 +217,24 @@ function cleanupExpiredJobs() {
   }
 }
 
+function recoverInterruptedJobs() {
+  for (const entry of fs.readdirSync(STATUS_ROOT, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.json') || entry.name.endsWith('.manifest.json')) continue;
+    const jobId = entry.name.slice(0, -5);
+    if (!validJobId(jobId)) continue;
+    const status = readStatus(jobId);
+    if (status && ['queued', 'processing'].includes(status.status)) {
+      writeStatus(jobId, { ...status, status: 'failed', failed_at: new Date().toISOString(), error: 'Server restarted before completion' });
+      fs.rmSync(path.join(STATUS_ROOT, `${jobId}.manifest.json`), { force: true });
+    }
+  }
+}
+
 function queueGeneration(jobId, manifest) {
   const outputDir = path.join(JOBS_ROOT, jobId);
   const queuedManifestPath = path.join(STATUS_ROOT, `${jobId}.manifest.json`);
   writeJson(queuedManifestPath, manifest);
+  pendingJobs += 1;
   const run = async () => {
     writeStatus(jobId, {
       job_id: jobId,
@@ -202,15 +248,21 @@ function queueGeneration(jobId, manifest) {
         const worker = spawn(
           process.execPath,
           [path.join(ROOT, 'src', 'batch-worker.cjs'), '--manifest', queuedManifestPath, '--output', outputDir],
-          { stdio: ['ignore', 'ignore', 'pipe'] },
+          { stdio: ['ignore', 'ignore', 'pipe'], detached: true },
         );
         let stderr = '';
         worker.stderr.setEncoding('utf8');
         worker.stderr.on('data', (chunk) => {
           stderr = `${stderr}${chunk}`.slice(-16384);
         });
-        worker.once('error', reject);
+        const timer = setTimeout(() => {
+          try { if (worker.pid) process.kill(-worker.pid, 'SIGKILL'); } catch { worker.kill('SIGKILL'); }
+          reject(new Error('Batch processing deadline exceeded'));
+        }, BATCH_TIMEOUT_MS);
+        timer.unref();
+        worker.once('error', (error) => { clearTimeout(timer); reject(error); });
         worker.once('close', (code) => {
+          clearTimeout(timer);
           if (code === 0) resolve();
           else reject(new Error(`Batch worker exited with code ${code}: ${stderr.trim()}`));
         });
@@ -232,9 +284,10 @@ function queueGeneration(jobId, manifest) {
         created_at: readStatus(jobId)?.created_at,
         failed_at: new Date().toISOString(),
         human_listening_required: true,
-        error: error instanceof Error ? error.message : 'Unknown generation error',
+        error: 'Generation failed; consult the local operator logs.',
       });
     } finally {
+      pendingJobs = Math.max(0, pendingJobs - 1);
       if (fs.existsSync(queuedManifestPath)) fs.rmSync(queuedManifestPath, { force: true });
     }
   };
@@ -304,7 +357,7 @@ function createServer() {
     {
       title: 'Queue Cube TTS batch',
       description:
-        'Queue versioned 24 kHz mono PCM16 British English WAV generation from an approved Cube.bg lesson manifest. Set item mode to isolated_word for server-side direct-word edge cleanup; normal remains the default. For the validated isolated-word exceptions they and its, requested Isabella is transparently synthesized with Lewis and reported as a voice fallback. Poll get_tts_job with the returned job_id.',
+        'Queue versioned 24 kHz mono PCM16 British English WAV generation from an approved local lesson manifest. Set item mode to isolated_word for server-side direct-word edge cleanup; normal remains the default. For the validated isolated-word exceptions they and its, requested Isabella is transparently synthesized with Lewis and reported as a voice fallback. Poll get_tts_job with the returned job_id.',
       inputSchema: { manifest: manifestSchema },
       outputSchema: {
         job_id: z.string(),
@@ -317,7 +370,14 @@ function createServer() {
     },
     async ({ manifest }) => {
       cleanupExpiredJobs();
-      const jobId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
+      try { ttsCore.validateManifest(manifest); } catch (error) {
+        return { isError: true, content: [{ type: 'text', text: error.message }] };
+      }
+      const retained = fs.readdirSync(STATUS_ROOT).filter((name) => name.endsWith('.json') && !name.endsWith('.manifest.json')).length;
+      if (pendingJobs >= MAX_PENDING_JOBS || retained >= MAX_RETAINED_JOBS) {
+        return { isError: true, content: [{ type: 'text', text: 'Instance job capacity reached; retry after jobs complete or the operator clears expired artifacts.' }] };
+      }
+      const jobId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}`;
       const status = {
         job_id: jobId,
         status: 'queued',
@@ -342,7 +402,7 @@ function createServer() {
     {
       title: 'Get Cube TTS job',
       description: 'Check a queued TTS job and return artifact names, SHA-256 values, MCP resource URIs and signed compatibility links when generation completes. Use get_tts_artifact to retrieve bytes for automated H5P assembly.',
-      inputSchema: { job_id: z.string().regex(/^[A-Za-z0-9-]+$/) },
+      inputSchema: { job_id: z.string().max(128).regex(/^[A-Za-z0-9-]+$/) },
       outputSchema: {
         job_id: z.string(),
         status: z.string(),
@@ -385,7 +445,7 @@ function createServer() {
           uri: file.url,
           name: file.filename,
           mimeType: 'audio/wav',
-          description: 'Cube.bg lesson audio; human listening QA is required.',
+          description: 'Locally generated lesson audio; human listening QA is required.',
         })));
         content.push({
           type: 'resource_link',
@@ -405,7 +465,7 @@ function createServer() {
       description:
         'Retrieve one completed WAV, TTS manifest or QA report as an embedded MCP resource. Use this instead of downloading the signed HTTPS URL when assembling an H5P package.',
       inputSchema: {
-        job_id: z.string().regex(/^[A-Za-z0-9-]+$/),
+        job_id: z.string().max(128).regex(/^[A-Za-z0-9-]+$/),
         filename: artifactFilenameSchema,
       },
       outputSchema: {
@@ -533,14 +593,17 @@ app.get('/health', (_req, res) => {
 app.get('/jobs/:jobId/:filename', (req, res) => {
   const { jobId, filename } = req.params;
   if (!validJobId(jobId)) return res.status(400).send('Invalid job ID');
-  if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(filename)) return res.status(400).send('Invalid filename');
+  if (!artifactFilenameSchema.safeParse(filename).success) return res.status(400).send('Invalid filename');
   if (!validDownloadSignature(jobId, filename, req.query.expires, req.query.sig)) {
     return res.status(401).send('Invalid or expired download link');
   }
-  const target = path.join(JOBS_ROOT, jobId, filename);
-  if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return res.status(404).send('Not found');
-  res.set('Cache-Control', 'private, no-store');
-  return res.sendFile(target);
+  const status = readStatus(jobId);
+  if (!status || status.status !== 'technical_generation_complete') return res.status(404).send('Not found');
+  try {
+    const artifact = readJobArtifact(JOBS_ROOT, jobId, filename, MCP_ARTIFACT_MAX_BYTES);
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    return res.type(artifact.mimeType).send(artifact.bytes);
+  } catch { return res.status(404).send('Not found'); }
 });
 
 // ChatGPT must inspect the MCP tool metadata before it can start OAuth. The
@@ -549,34 +612,59 @@ app.get('/jobs/:jobId/:filename', (req, res) => {
 app.use('/mcp', oauthService.authenticateMcpRequest);
 
 app.post('/mcp', async (req, res) => {
+  let record;
+  let reserved = false;
   try {
+    pruneSessions();
     const sessionId = req.headers['mcp-session-id'];
-    let transport = sessionId ? transports.get(sessionId) : undefined;
-    if (!transport && !sessionId && isInitializeRequest(req.body)) {
-      transport = new StreamableHTTPServerTransport({
+    const identity = identityKey(req);
+    if (sessionId) record = transports.get(sessionId);
+    if (!record && !sessionId && isInitializeRequest(req.body)) {
+      if (transports.size + initializingSessions >= MAX_SESSIONS) {
+        return res.status(429).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Instance session capacity reached' }, id: req.body?.id ?? null });
+      }
+      initializingSessions += 1;
+      reserved = true;
+      const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
         enableJsonResponse: true,
         maxRequestBodySize: 128 * 1024,
-        onsessioninitialized: (id) => transports.set(id, transport),
+        onsessioninitialized: (id) => transports.set(id, record),
       });
+      record = { transport, owner: identity, lastSeen: Date.now(), inFlight: 0 };
       transport.onclose = () => {
         if (transport.sessionId) transports.delete(transport.sessionId);
       };
       const server = createServer();
       await server.connect(transport);
-    } else if (!transport) {
+    } else if (!record) {
       return res.status(400).json({
         jsonrpc: '2.0',
         error: { code: -32000, message: 'Bad Request: invalid or missing MCP session' },
         id: null,
       });
     }
-    await transport.handleRequest(req, res, req.body);
+    // Discovery sessions can be claimed by the first authenticated client.
+    // Once claimed, they cannot be reused under a different client identity.
+    if (record.owner && record.owner !== identity) {
+      return res.status(403).json({ jsonrpc: '2.0', error: { code: -32001, message: 'Session belongs to another authenticated client' }, id: req.body?.id ?? null });
+    }
+    if (identity) record.owner = identity;
+    record.lastSeen = Date.now();
+    record.inFlight += 1;
+    try {
+      await record.transport.handleRequest(req, res, req.body);
+    } finally {
+      record.inFlight -= 1;
+      record.lastSeen = Date.now();
+    }
   } catch (error) {
     console.error(error);
     if (!res.headersSent) {
       res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null });
     }
+  } finally {
+    if (reserved) initializingSessions -= 1;
   }
 });
 

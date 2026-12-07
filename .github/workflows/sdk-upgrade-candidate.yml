@@ -44,6 +44,7 @@ jobs:
           export CUBE_TTS_PORT=31415
           export CUBE_TTS_PUBLIC_BASE_URL=http://127.0.0.1:31415
           export CUBE_TTS_JOBS_DIR="$RUNNER_TEMP/cube-tts-jobs"
+          export CUBE_TTS_MAX_SESSIONS=16
           export CUBE_TTS_TEST_BASE_URL="$CUBE_TTS_PUBLIC_BASE_URL"
           export CUBE_TTS_TEST_TOKEN="$CUBE_TTS_TOKEN"
           export CUBE_TTS_TEST_JOBS_DIR="$CUBE_TTS_JOBS_DIR"
@@ -57,6 +58,7 @@ jobs:
           curl -fsS "$CUBE_TTS_PUBLIC_BASE_URL/health"
           npm run test:oauth
           npm run test:artifact-mcp
+          node tests/self-hosted-limits-test.mjs
       - name: Verify and install upstream Kokoro archive
         shell: bash
         run: |
@@ -74,10 +76,11 @@ jobs:
       - name: Synthetic local speech generation
         run: |
           npm run generate -- --manifest examples/release-audio-qa.json --output-dir "$RUNNER_TEMP/cube-tts-audio"
+          node tests/verify-release-audio.mjs "$RUNNER_TEMP/cube-tts-audio"
       - name: Preserve synthetic listening samples
         uses: actions/upload-artifact@v4
         with:
-          name: four-voice-listening-samples
+          name: corrected-word-listening-samples
           path: ${{ runner.temp }}/cube-tts-audio
           retention-days: 7
       - name: Audit locked dependencies

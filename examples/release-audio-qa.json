@@ -67,6 +67,70 @@
       "voice": "isabella",
       "text": "its",
       "mode": "isolated_word"
+    },
+    {
+      "id": "emma-raw-socks",
+      "filename": "emma-raw-socks.wav",
+      "voice": "emma",
+      "text": "Socks.",
+      "mode": "normal",
+      "leading_padding_ms": 60,
+      "trailing_padding_ms": 160
+    },
+    {
+      "id": "isabella-raw-socks",
+      "filename": "isabella-raw-socks.wav",
+      "voice": "isabella",
+      "text": "Socks.",
+      "mode": "normal",
+      "leading_padding_ms": 60,
+      "trailing_padding_ms": 160
+    },
+    {
+      "id": "george-raw-socks",
+      "filename": "george-raw-socks.wav",
+      "voice": "george",
+      "text": "Socks.",
+      "mode": "normal",
+      "leading_padding_ms": 60,
+      "trailing_padding_ms": 160
+    },
+    {
+      "id": "lewis-raw-socks",
+      "filename": "lewis-raw-socks.wav",
+      "voice": "lewis",
+      "text": "Socks.",
+      "mode": "normal",
+      "leading_padding_ms": 60,
+      "trailing_padding_ms": 160
+    },
+    {
+      "id": "guard-star",
+      "filename": "guard-star.wav",
+      "voice": "lewis",
+      "text": "star",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "guard-snow",
+      "filename": "guard-snow.wav",
+      "voice": "lewis",
+      "text": "snow",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "guard-class",
+      "filename": "guard-class.wav",
+      "voice": "lewis",
+      "text": "class",
+      "mode": "isolated_word"
+    },
+    {
+      "id": "guard-book",
+      "filename": "guard-book.wav",
+      "voice": "lewis",
+      "text": "book",
+      "mode": "isolated_word"
     }
   ]
 }

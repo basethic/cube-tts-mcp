@@ -81,10 +81,10 @@ function validateManifest(input) {
     const text = String(item.text || '').trim();
     const voice = item.voice === undefined ? defaults.voice : String(item.voice);
     const mode = item.mode === undefined ? 'normal' : String(item.mode);
-    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id)) throw new Error(`Invalid id at items[${index}]`);
+    if (id.length > 80 || !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id)) throw new Error(`Invalid id at items[${index}]`);
     if (ids.has(id)) throw new Error(`Duplicate item id: ${id}`);
     ids.add(id);
-    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*\.wav$/i.test(filename) || path.basename(filename) !== filename) {
+    if (filename.length > 100 || !/^[A-Za-z0-9][A-Za-z0-9_.-]*\.wav$/i.test(filename) || path.basename(filename) !== filename) {
       throw new Error(`Invalid WAV filename at items[${index}]`);
     }
     if (filenames.has(filename.toLowerCase())) throw new Error(`Duplicate filename: ${filename}`);
@@ -174,7 +174,7 @@ function generateBatch(inputManifest, outputDir) {
       const worker = childProcess.spawnSync(
         process.execPath,
         [path.join(ROOT, 'src', 'tts-worker.cjs'), '--request', requestPath, '--output', target, '--result', resultPath],
-        { encoding: 'utf8', maxBuffer: 1024 * 1024 },
+        { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 120000, killSignal: 'SIGKILL' },
       );
       try {
         if (worker.error) throw worker.error;
