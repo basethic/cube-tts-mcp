@@ -236,14 +236,14 @@ function queueGeneration(jobId, manifest) {
   writeJson(queuedManifestPath, manifest);
   pendingJobs += 1;
   const run = async () => {
-    writeStatus(jobId, {
+    try {
+      writeStatus(jobId, {
       job_id: jobId,
       status: 'processing',
       created_at: readStatus(jobId)?.created_at,
       started_at: new Date().toISOString(),
       human_listening_required: true,
-    });
-    try {
+      });
       await new Promise((resolve, reject) => {
         const worker = spawn(
           process.execPath,

@@ -14,8 +14,8 @@ Review date: 2026-12-07. The owner-approved v0.5.8 four-voice baseline is unchan
 
 ## Remaining before public release
 
-- [ ] Review the license files/notices of installed packages, the precise eSpeak NG snapshot and the redistribution obligations of any combined binaries or model bundles. No model assets or installed binaries will be committed.
-- [ ] Verify request/input bounds against real HTTP integration tests, transport session lifetime/capacity, worker timeouts, queue limits, OAuth state handling, artifact authorization and retention. This is a controlled single-tenant service; not approved as a multi-tenant public service.
+- [ ] Review the installed dependency license inventory and secret-scan results. The exact upstream eSpeak NG revision remains unresolved; source-only distribution excludes all model/data/binaries and must not represent those assets as Apache-2.0.
+- [ ] Verify the final CI results for request/input bounds and session/signed-link negative tests. The candidate adds explicit pending/retained job caps, idle session pruning, process deadlines, private secrets and bounded CIMD reads; not all timeout, load or restart edge cases have separate runtime tests. This is a controlled single-tenant service; not approved as a multi-tenant public service.
 - [ ] Perform dedicated secret scanning of the full tree and Git history, and inspect remaining deployment-specific data.
 - [ ] Validate English setup instructions on a fresh instance using the final committed lock and fixed model checksum.
 - [ ] Owner reported truncated socks sample. Candidate adds a conservative lexical guard and regression tests; listen to corrected four-voice samples and raw comparisons before release.

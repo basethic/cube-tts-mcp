@@ -1,0 +1,42 @@
+name: Source publication compliance
+on:
+  push:
+    branches:
+      - review/mcp-sdk-1.32.0
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compliance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan tracked source and reachable history for embedded hosting details and bundled artifacts
+        run: python3 scripts/check-public-source.py
+      - name: Scan Git history for secrets with pinned Gitleaks image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb"
+          docker pull "$image"
+          docker run --rm --network none --read-only --tmpfs /tmp --security-opt no-new-privileges \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/scan \
+            -v "$GITHUB_WORKSPACE:/scan:ro" "$image" git --log-opts="--all" --redact=100 --no-banner /scan
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Inspect installed dependency license metadata and notices
+        run: node scripts/check-dependency-licenses.mjs "$RUNNER_TEMP/dependency-licenses.json"
+      - name: Preserve license inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-license-inventory
+          path: ${{ runner.temp }}/dependency-licenses.json
+          retention-days: 7
+      - run: npm audit --omit=dev --audit-level=high

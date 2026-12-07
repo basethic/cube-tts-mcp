@@ -25,10 +25,10 @@ Manifest -> CLI or authenticated MCP endpoint -> sequential batch worker
 
 ## Run locally
 
-Requirements for this snapshot: Linux x86_64, Node.js 20 or later, Python 3.12+, curl and access to npm and the upstream model release for the initial setup. The runtime can operate offline after installation. Model weights and installed dependencies are not included in this repository.
+Requirements for this snapshot: Linux x86_64, Node.js 20 or later, Python 3.12+, curl, bash, OpenSSL and access to npm and the upstream model release for the initial setup. The runtime can operate offline after installation. Model weights and installed dependencies are not included in this repository.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm test
 bash scripts/install-model.sh
 npm run generate -- --manifest examples/tts-manifest.json --output-dir output/example

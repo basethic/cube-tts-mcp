@@ -18,3 +18,7 @@ Historical model asset distribution: n8n-nodes-ttsbro 0.1.6 (used in baseline v0
 The upstream model is a legacy release. Do not treat the archive's model license as a license for eSpeak NG data. Keep all notices and consult the upstream corresponding source and redistribution obligations if shipping a combined binary or model bundle. This is a source-only distribution; it does not offer a bundled runtime. Exact eSpeak snapshot provenance and full installed dependency license review remain open; see PUBLICATION-CHECKLIST.md. The npm lockfile reports Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC and MIT for installed packages; this metadata is not a substitute for inspecting actual bundled notices.
 
 Voice IDs follow https://github.com/k2-fsa/sherpa/blob/master/docs/source/onnx/tts/pretrained_models/kokoro.rst (7–10, British English).
+
+## Distribution boundary
+
+This repository distributes only original project source and documentation, not the upstream model archive, eSpeak NG data or npm packages. Each operator obtains the fixed upstream archive and locked npm dependencies directly on their own system. The model archive's exact eSpeak NG source revision remains an open upstream provenance question ([sherpa-onnx issue #4002](https://github.com/k2-fsa/sherpa-onnx/issues/4002)); do not redistribute or relicense that combined archive as Apache-2.0. No external traffic or inference service is provided by Cube.bg. The release-compliance workflow produces an installed dependency license inventory and scans reachable history.
