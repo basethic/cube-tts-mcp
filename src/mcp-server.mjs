@@ -79,7 +79,7 @@ cleanupExpiredJobs();
 recoverInterruptedJobs();
 
 const oauthService = createOAuthService({
-  root: ROOT,
+  root: path.resolve(process.env.CUBE_TTS_STATE_ROOT || ROOT),
   issuer: PUBLIC_BASE,
   resource: MCP_RESOURCE,
   adminToken: TOKEN,
