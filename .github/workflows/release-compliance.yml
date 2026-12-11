@@ -34,7 +34,7 @@ jobs:
       - name: Inspect installed dependency license metadata and notices
         run: node scripts/check-dependency-licenses.mjs "$RUNNER_TEMP/dependency-licenses.json"
       - name: Preserve license inventory
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dependency-license-inventory
           path: ${{ runner.temp }}/dependency-licenses.json

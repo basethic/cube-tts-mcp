@@ -23,7 +23,7 @@ jobs:
           npm ci --ignore-scripts
           node -e "const p=require('./package-lock.json').packages; if(Object.keys(p).some(k=>k.includes('n8n-workflow')||k.includes('n8n-nodes-ttsbro'))) throw Error('Unexpected n8n dependency'); console.log('No n8n dependency chain')"
       - name: Preserve candidate package manifests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-candidate-lock
           path: |
@@ -79,7 +79,7 @@ jobs:
           npm run generate -- --manifest examples/release-audio-qa.json --output-dir "$RUNNER_TEMP/cube-tts-audio"
           node tests/verify-release-audio.mjs "$RUNNER_TEMP/cube-tts-audio"
       - name: Preserve synthetic listening samples
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: corrected-word-listening-samples
           path: ${{ runner.temp }}/cube-tts-audio
